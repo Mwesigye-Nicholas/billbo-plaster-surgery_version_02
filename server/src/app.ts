@@ -43,6 +43,7 @@ app.use("/api/v_02/users", userRouter);//aligned
 app.use("/api/v_02/token", refreshRouter);//aligned
 app.use("/api/v_02/patientRegistration", patientRegistrationRoutes);//aligned
 app.use("/api/v_02/patientTriage/:patientId", patientTriageRoutes);//aligned
+app.use("api/v_02/patients", patientRoutes);
 app.use("/api/v1/prescriptions", prescriptionRoutes);
 app.use("/api/patients/v1/stream", imagesRouter); 
 
