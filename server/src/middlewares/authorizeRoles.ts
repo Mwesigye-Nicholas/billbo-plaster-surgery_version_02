@@ -1,6 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-
-type UserRoles = "surgeon" | "nurse" | "doctor" | "admin";
+import type { UserRoles } from "../zodSchemaType/user.schema";
 
 const authorizeRoles = (...allowedRoles: UserRoles[]) => {
   return (req: Request, res: Response, next: NextFunction) => {

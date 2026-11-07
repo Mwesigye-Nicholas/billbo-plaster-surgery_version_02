@@ -2,7 +2,7 @@ import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
 import refreshTokenGenerator from "../../utils/refreshTokenGenerator.js";
 import cleanUserReq4login from "../../utils/cleanUserReq4login.js";
 import AppError from "../../utils/appError.js";
-import SurgeonData from "../../models/surgeonData.js";
+import SurgeonData from "../../models/userData.js";
 import bcrypt from "bcryptjs";
 import type { Request, Response, NextFunction } from "express";
 

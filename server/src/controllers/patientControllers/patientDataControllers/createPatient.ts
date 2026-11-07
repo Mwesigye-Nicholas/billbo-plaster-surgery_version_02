@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import AppError from "../../../utils/appError.js";
-import patientBioData from "../../../models/patientBioData.js";
+//import patientBioData from "../../../models/patientBioData.js";
 import patientMedicalData from "../../../models/patientMedicalData.js";
 import cleanPatientFields from "../../../utils/cleanPatientFields.js";
 import isValidFutureOrTodayDate from "../../../utils/validateDate.js";

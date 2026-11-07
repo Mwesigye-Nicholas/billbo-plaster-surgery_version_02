@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import AppError from "../../utils/appError.js";
-import SurgeonData from "../../models/surgeonData.js";
+import SurgeonData from "../../models/userData.js";
 import passwordGenerator from "../../utils/passwordGenerator.js";
 import cleanUserReqObj from "../../utils/cleanUserReqObj.js";
 

@@ -1,34 +1,33 @@
 import mongoose from "mongoose";
-
+import { USER_ROLES } from "../zodSchemaType/user.schema";
+import type { UserRoles } from "../zodSchemaType/user.schema";
 const { Schema, model } = mongoose;
 
-const surgeonDataSchema = new Schema(
+type User = {
+  name: string,
+  email: string,
+  role: UserRoles,
+  password: string,
+  patientsSeen: mongoose.Types.ObjectId[],
+
+}
+
+
+const userDataSchema = new Schema<User>(
   {
     name: {
       type: String,
       required: true,
-      validate: {
-        validator: function (value: string) {
-          return /^[a-zA-Z\s]+$/.test(value);
-        },
-        message: "Name must contain only letters and spaces.",
-      },
     },
     role: {
         type: String,
-        enum: ["surgeon", "admin", "assistant"],
+        enum: USER_ROLES,
         required: true,
       
     },
     password: {
       type: String,
       required: true,
-      validate: {
-        validator: function (value: string) {
-          return typeof value === "string";
-        },
-        message: "Password must be a string.",
-      },
     },
     email: {
       type: String,
@@ -42,7 +41,7 @@ const surgeonDataSchema = new Schema(
         message: "Email must be a valid email address.",
       },
     },
-    assignedPatients: [
+    patientsSeen: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: "patientBioData",
@@ -51,5 +50,5 @@ const surgeonDataSchema = new Schema(
   },
   { timestamps: true }
 );
-const SurgeonData = model("SurgeonData", surgeonDataSchema);
-export default SurgeonData;
+const userData = model("userData", userDataSchema);
+export default userData;
