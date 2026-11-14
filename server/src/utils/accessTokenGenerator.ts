@@ -1,15 +1,9 @@
 import jwt from "jsonwebtoken";
 import { ACCESS_TOKEN_SECRET_KEY  } from "../config/env.js";
+import type { BaseTokenPayload } from "../types/express/tokenPayload.js";
 
 
-interface TokenPayload {
-  sub: string;
-  name: string;
-  email: string;
-  role: "surgeon" | "admin" | "assistant";
-}
-
-const accessTokenGenerator = (payload: TokenPayload): string => {
+const accessTokenGenerator = (payload: BaseTokenPayload): string => {
   return jwt.sign(
     { ...payload },
     ACCESS_TOKEN_SECRET_KEY ,

@@ -10,9 +10,9 @@ const logoutController = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const refreshToken = req.cookies.refreshToken;
+  const refreshToken: unknown = req.cookies.refreshToken;
 
-  if (!refreshToken) {
+  if (typeof refreshToken !== "string" || !refreshToken) {
     return res
       .clearCookie("refreshToken", {
         httpOnly: true,
@@ -27,7 +27,7 @@ const logoutController = async (
   }
 
   try {
-    // INDUSTRY STANDARD: only blacklist refresh token
+   
     const decoded = jwt.verify(
       refreshToken,
       REFRESH_TOKEN_SECRET_KEY,

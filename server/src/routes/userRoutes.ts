@@ -1,7 +1,7 @@
 import express from "express";
 import loginController from "../controllers/userControllers/login.js";
 import logoutController from "../controllers/userControllers/logout.js";
-import registerController from "../controllers/userControllers/register.js";
+import registerController from "../controllers/userControllers/userRegister.js";
 
 const userRouter = express.Router();
 

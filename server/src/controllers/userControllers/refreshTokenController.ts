@@ -4,30 +4,23 @@ import type { Request, Response, NextFunction } from "express";
 import AppError from "../../utils/appError.js";
 import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
 import redis from "../../config/redisClient.js";
-
-interface TokenPayLoad {
-  name: string;
-  email: string;
-  role: "surgeon" | "assistant" | "admin";
-  sub: string;
-  jti: string;
-}
+import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 
 const refreshTokenController = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  const token = req.cookies.refreshToken;
+  const token: unknown = req.cookies.refreshToken;
   console.log("Refresh Token: ", token);
   
-  if (!token) {
+  if (typeof token !== "string" || !token) {
     return next(new AppError("Unauthorized Access", 401));
   }
 
   //const key = `bl:${token}`;
   try {
-    const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY) as TokenPayLoad;
+    const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY) as RefreshTokenPayload;
     console.log("Decoded", decoded);
 
     const key = `bl:${decoded.jti}`;

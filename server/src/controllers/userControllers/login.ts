@@ -1,10 +1,13 @@
 import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
 import refreshTokenGenerator from "../../utils/refreshTokenGenerator.js";
-import cleanUserReq4login from "../../utils/cleanUserReq4login.js";
 import AppError from "../../utils/appError.js";
-import SurgeonData from "../../models/userData.js";
+import userData from "../../models/userData.js";
+import { loginSchema } from "../../zodSchemaType/login.schema.js";
 import bcrypt from "bcryptjs";
 import type { Request, Response, NextFunction } from "express";
+import { ZodError } from "zod";
+import type { BaseTokenPayload, RefreshTokenPayload } from "../../types/express/tokenPayload.js";
+import { randomUUID } from "node:crypto";
 
 
 
@@ -13,33 +16,39 @@ const loginController = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const { email, password } = req.body;
 
-  const { cleanedEmail, cleanedPassword } = await cleanUserReq4login(
-    email,
-    password,
-  );
   try {
-    const surgeon = await SurgeonData.findOne({ email: cleanedEmail });
 
-    if (!surgeon) {
+    const loginData = loginSchema.parse(req.body);
+
+    const { email, password} = loginData;
+    const user = await userData.findOne({ email});
+
+    if (!user) {
       return next(new AppError("Invalid user credentials", 401));
     }
-    const isMatching = await bcrypt.compare(cleanedPassword, surgeon.password);
+    const isMatching = await bcrypt.compare(password, user.password);
 
     if (!isMatching) {
       return next(new AppError("Invalid user credentials", 401));
     }
-    const payload = {
-      sub: surgeon._id.toString(),
-      name: surgeon.name,
-      email: surgeon.email,
-      role: surgeon.role,
+    const accessTokenPayload: BaseTokenPayload = {
+      sub: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
     };
 
+    const refreshTokenPayload: RefreshTokenPayload = {
+      sub: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      jti: randomUUID(),
+    };
 
-    const accessToken = accessTokenGenerator(payload);
-    const refreshToken = refreshTokenGenerator(payload);
+    const accessToken = accessTokenGenerator(accessTokenPayload);
+    const refreshToken = refreshTokenGenerator(refreshTokenPayload);
     return res
       .cookie("refreshToken", refreshToken, {
         httpOnly: true,
@@ -50,18 +59,25 @@ const loginController = async (
       .status(200)
       .json({
         success: true,
-        message: `${surgeon.name} logged in successfully.`,
+        message: `${user.name} logged in successfully.`,
         data: {
           accessToken,
-          user: {
-            name: surgeon.name,
-            role: surgeon.role,
-            email: surgeon.email,
+          userDetails: {
+            name: user.name,
+            role: user.role,
+            email: user.email,
           },
         },
       });
-  } catch (error) {
-    console.log(error);
+  } catch (error: unknown) {
+    if (error instanceof ZodError){
+      return res.status(400).json({
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
+    }
     return next(
       error instanceof AppError
         ? error

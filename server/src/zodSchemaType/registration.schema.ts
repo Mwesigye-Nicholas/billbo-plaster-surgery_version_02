@@ -9,7 +9,7 @@ export const registrationSchema = z.object({
   address: z.string(),
   dateOfBirth: z.coerce.date(),
   phoneNumbers: z.array(PhoneNumberSchema),
-  email: z.email(),
+  email: z.string().trim().toLowerCase().pipe(z.email("Please enter a valid email address")),
   nextOfKin: nextOfKinSchema,
   patientId: z.string().min(1),
 });
