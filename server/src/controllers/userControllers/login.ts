@@ -55,6 +55,7 @@ const loginController = async (
         secure: process.env.NODE_ENV === "production",
         sameSite: "strict",
         maxAge: 7 * 24 * 60 * 60 * 1000,
+        path: "/api/v_02/token",
       })
       .status(200)
       .json({

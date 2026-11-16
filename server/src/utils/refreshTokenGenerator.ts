@@ -1,14 +1,13 @@
-import { randomUUID } from "crypto";
 import { REFRESH_TOKEN_SECRET_KEY } from "../config/env.js";
 import jwt from "jsonwebtoken";
-import type { BaseTokenPayload, RefreshTokenPayload } from "../types/express/tokenPayload.js";
+import type { RefreshTokenPayload } from "../types/express/tokenPayload.js";
 
-const refreshTokenGenerator = (payload: BaseTokenPayload): string => {
+const refreshTokenGenerator = (payload: RefreshTokenPayload): string => {
   const fullPayload: RefreshTokenPayload = {
-   ...payload, jti: randomUUID()
- }
+    ...payload,
+  };
   return jwt.sign(fullPayload, REFRESH_TOKEN_SECRET_KEY, {
-    expiresIn: "10d",
+    expiresIn: "7d",
   });
 };
 export default refreshTokenGenerator;

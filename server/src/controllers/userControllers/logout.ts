@@ -4,21 +4,19 @@ import monitorRedis from "../../utils/monitorRedis.js";
 import jwt from "jsonwebtoken";
 import { REFRESH_TOKEN_SECRET_KEY } from "../../config/env.js";
 import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
+import { TokenExpiredError, JsonWebTokenError } from "jsonwebtoken";
+import clearRefreshTokenCookie from "../../utils/clearRefreshTokenCookie.js";
+import redis from "../../config/redisClient.js";
 
 const logoutController = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
-  const refreshToken: unknown = req.cookies.refreshToken;
+  const refreshToken: unknown = req.cookies?.refreshToken;
 
   if (typeof refreshToken !== "string" || !refreshToken) {
-    return res
-      .clearCookie("refreshToken", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-      })
+    return clearRefreshTokenCookie(res)
       .status(200)
       .json({
         success: true,
@@ -34,26 +32,26 @@ const logoutController = async (
     ) as RefreshTokenPayload;
 
     await monitorRedis(decoded.jti);
+    //await redis.set(`bl:${decoded.jti}`, 1);
 
-    return res
-      .clearCookie("refreshToken", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-      })
+    return clearRefreshTokenCookie(res)
       .status(200)
       .json({
         message: "Logged out successfully",
         success: true,
       });
-  } catch (error) {
-    console.log("Logout Error: ", error);
-
-    return next(
-      error instanceof AppError
-        ? error
-        : new AppError("Internal Server Error", 500),
-    );
+  } catch (error: unknown) {
+    if (error instanceof TokenExpiredError || error instanceof JsonWebTokenError){
+      return clearRefreshTokenCookie(res)
+      .status(200)
+      .json({
+        message: "Logged out successfully",
+        success: true,
+      });
+    } 
+     clearRefreshTokenCookie(res);
+   return next(error instanceof AppError ? error : new AppError("Internal Server Error", 500));
+    
   }
 };
 
