@@ -1,12 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
 import AppError from "../../utils/appError.js";
-import monitorRedis from "../../utils/monitorRedis.js";
 import jwt from "jsonwebtoken";
 import { REFRESH_TOKEN_SECRET_KEY } from "../../config/env.js";
 import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 import { TokenExpiredError, JsonWebTokenError } from "jsonwebtoken";
 import clearRefreshTokenCookie from "../../utils/clearRefreshTokenCookie.js";
-import redis from "../../config/redisClient.js";
+import revokeRefreshToken from "../../utils/revokeRefreshToken.js";
 
 const logoutController = async (
   req: Request,
@@ -31,7 +30,7 @@ const logoutController = async (
       REFRESH_TOKEN_SECRET_KEY,
     ) as RefreshTokenPayload;
 
-    await monitorRedis(decoded.jti);
+    await revokeRefreshToken(decoded.jti);
     //await redis.set(`bl:${decoded.jti}`, 1);
 
     return clearRefreshTokenCookie(res)

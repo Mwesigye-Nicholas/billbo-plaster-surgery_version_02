@@ -3,16 +3,10 @@ import AppError from "./appError.js";
 
 const TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days
 
-const monitorRedis = async (jti: string) => {
+const revokeRefreshToken = async (jti: string) => {
   try {
     
     const key = `bl:${jti}`; 
-
-    const isBlackListed = await redis.exists(key);
-
-    if (isBlackListed === 1) {
-      throw new AppError("Unauthorized access, invalid Refresh Token", 401);
-    }
 
     return await redis.set(key, "1", "EX", TOKEN_TTL);
   } catch (error) {
@@ -22,4 +16,4 @@ const monitorRedis = async (jti: string) => {
   }
 };
 
-export default monitorRedis;
+export default revokeRefreshToken;

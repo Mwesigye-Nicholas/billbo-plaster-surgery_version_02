@@ -1,9 +1,9 @@
-import jwt from "jsonwebtoken";
+import jwt, { JsonWebTokenError, TokenExpiredError } from "jsonwebtoken";
 import { REFRESH_TOKEN_SECRET_KEY } from "../../config/env.js";
 import type { Request, Response, NextFunction } from "express";
 import AppError from "../../utils/appError.js";
 import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
-import redis from "../../config/redisClient.js";
+import isRefreshTokenBlacklisted from "../../utils/isRefreshTokenBlacklisted.js";
 import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 
 const refreshTokenController = async (
@@ -21,20 +21,12 @@ const refreshTokenController = async (
   //const key = `bl:${token}`;
   try {
     const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY) as RefreshTokenPayload;
-    console.log("Decoded", decoded);
 
-    const key = `bl:${decoded.jti}`;
-    console.log("Key: ", key);
-
-    console.log("Before isBlackListed")
-    const isBlackListed = await redis.exists(key);
-    console.log("After isBlackListed")
-    
-      console.log("Is blacklisted: ", isBlackListed);
-    if (isBlackListed === 1) {
+    const isTokenBlacklisted = await isRefreshTokenBlacklisted(decoded.jti);
+   
+    if (isTokenBlacklisted) {
         return next(new AppError("Refresh Token is blacklisted", 401));
     }
-
   
 
     const newAccessToken = accessTokenGenerator({
@@ -44,17 +36,18 @@ const refreshTokenController = async (
       role: decoded.role,
     });
 
-    console.log("New access Token: ", newAccessToken);
+    
     return res.status(200).json({
       success: true,
       accessToken: newAccessToken,
     });
   } catch (error: unknown) {
-    return next(
-      error instanceof AppError
-        ? error
-        : new AppError("Invalid or expired refresh token", 401),
-    );
+    if ( error instanceof TokenExpiredError || error instanceof JsonWebTokenError){
+      return next(new AppError(error.message, 401));
+    } else if ( error instanceof AppError){
+      return next(error);
+    }
+    return next(new AppError("Internal server error", 500));
   }
 };
 export default refreshTokenController;
