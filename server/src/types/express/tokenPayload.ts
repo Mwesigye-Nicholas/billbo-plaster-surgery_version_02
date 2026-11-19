@@ -8,4 +8,5 @@ export interface BaseTokenPayload extends JwtPayload {
 }
 export interface RefreshTokenPayload extends BaseTokenPayload {
   jti: string;
+  sid: string;
 }
