@@ -2,7 +2,7 @@ import type { SessionInput } from "../types/express/sessionInput.types.js";
 import redis from "../config/redisClient.js";
 import AppError from "./appError.js";
 
-const userSession = async (sessionDetails: SessionInput) => {
+const userSession = async (sessionDetails: SessionInput): Promise<void> => {
   try {
     const SESSION_TTL = 7 * 24 * 60 * 60;
 
@@ -10,7 +10,7 @@ const userSession = async (sessionDetails: SessionInput) => {
     const now = Date.now();
 
     const sessionData = {
-      userId: sessionDetails.userid,
+      userId: sessionDetails.userId,
       sid: sessionDetails.sid,
       currentRefreshTokenJti: sessionDetails.jti,
       createdAt: now,

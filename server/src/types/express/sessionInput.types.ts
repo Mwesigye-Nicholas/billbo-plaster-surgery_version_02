@@ -1,5 +1,5 @@
 export type SessionInput = {
-    userid: string;
+    userId: string;
     sid: string;
     jti: string;
 }

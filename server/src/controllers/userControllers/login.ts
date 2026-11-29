@@ -9,23 +9,18 @@ import { ZodError } from "zod";
 import type { BaseTokenPayload, RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 import { randomUUID } from "node:crypto";
 import userSession from "../../utils/createUserSession.js";
-import type { SessionInput } from "../../types/express/sessionInput.types.js";
+import redis from "../../config/redisClient.js";
 
 
-
-const loginController = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+const loginController = async (req: Request, res: Response, next: NextFunction) => {
+  let sessionKey: string | null = null;
+  let isSessionKeyGenerated: boolean = false;
 
   try {
-
     const loginData = loginSchema.parse(req.body);
-    
 
-    const { email, password} = loginData;
-    const user = await userData.findOne({ email});
+    const { email, password } = loginData;
+    const user = await userData.findOne({ email });
 
     if (!user) {
       return next(new AppError("Invalid user credentials", 401));
@@ -39,11 +34,15 @@ const loginController = async (
     const jti = randomUUID();
     const sid = randomUUID();
 
-    const userSesion: SessionInput = await userSession({
-      userid: user._id.toString(),
-      jti,
+    await userSession({
+      userId: user._id.toString(),
       sid,
-    })
+      jti,
+    });
+
+    sessionKey = `session:${sid}`;
+
+    isSessionKeyGenerated = true;
 
     const accessTokenPayload: BaseTokenPayload = {
       sub: user._id.toString(),
@@ -52,7 +51,6 @@ const loginController = async (
       role: user.role,
     };
 
-    
     const refreshTokenPayload: RefreshTokenPayload = {
       sub: user._id.toString(),
       name: user.name,
@@ -65,12 +63,6 @@ const loginController = async (
     const accessToken = accessTokenGenerator(accessTokenPayload);
     const refreshToken = refreshTokenGenerator(refreshTokenPayload);
 
-    if (!accessToken || !refreshToken){
-      return res.status(500).json({
-        success: false,
-        message: "Login failed, "
-      })
-    }
     return res
       .cookie("refreshToken", refreshToken, {
         httpOnly: true,
@@ -93,19 +85,21 @@ const loginController = async (
         },
       });
   } catch (error: unknown) {
-    if (error instanceof ZodError){
+    if (error instanceof ZodError) {
       return res.status(400).json({
         errors: error.issues.map((issue) => ({
           field: issue.path.join("."),
           message: issue.message,
         })),
       });
-    }
-    return next(
-      error instanceof AppError
-        ? error
-        : new AppError("Internal Server Error", 500),
-    );
+    } else if (isSessionKeyGenerated && sessionKey !== null) {
+      try {
+        await redis.del(sessionKey);
+      } catch (error: unknown) {
+       console.log("Redis cleanup failure error: ", error);
+      }
+    } 
+    return next(error instanceof AppError ? error : new AppError("Internal Server Error", 500));
   }
 };
 export default loginController;
