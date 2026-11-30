@@ -12,7 +12,7 @@ const refreshTokenController = async (
   next: NextFunction,
 ) => {
   const token: unknown = req.cookies.refreshToken;
-  console.log("Refresh Token: ", token);
+ 
   
   if (typeof token !== "string" || !token) {
     return next(new AppError("Unauthorized Access", 401));
