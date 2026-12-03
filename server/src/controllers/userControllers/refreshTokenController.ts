@@ -6,10 +6,11 @@ import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
 import isRefreshTokenBlacklisted from "../../utils/isRefreshTokenBlacklisted.js";
 import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 import redis from "../../config/redisClient.js";
+import refreshTokenGenerator from "../../utils/refreshTokenGenerator.js";
+import type { sessionDataSchemaType } from "../../zodSchemaType/sessionData.schema.type.js";
+import { sessionDataSchema } from "../../zodSchemaType/sessionData.schema.type.js";
 
 const refreshTokenController = async (req: Request, res: Response, next: NextFunction) => {
-
-
   const token: unknown = req.cookies.refreshToken;
 
   if (typeof token !== "string" || !token) {
@@ -18,7 +19,7 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
 
   //const key = `bl:${token}`;
   try {
-    let newAccessToken:string =  null;
+    let newAccessToken: string = "";
     const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY) as RefreshTokenPayload;
 
     const isTokenBlacklisted = await isRefreshTokenBlacklisted(decoded.jti);
@@ -37,15 +38,22 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
 
     const storedSessionObject = JSON.parse(storedSessionValue);
 
-    const storedJti = storedSessionObject.currentRefreshTokenJti;
+    const validatedStoredSessionObject: sessionDataSchemaType = sessionDataSchema.parse(storedSessionObject);
 
-    if (jti === storedJti && newAccessToken !== null) {
+    const storedJti = validatedStoredSessionObject.currentRefreshTokenJti;
+
+    if (jti === storedJti && newAccessToken !== "") {
       newAccessToken = accessTokenGenerator({
         sub: decoded.sub,
         name: decoded.name,
         email: decoded.email,
         role: decoded.role,
       });
+    } else {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthorized Accesss"
+      })
     }
 
     return res.status(200).json({
