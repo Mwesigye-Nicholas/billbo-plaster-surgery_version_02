@@ -9,6 +9,7 @@ import redis from "../../config/redisClient.js";
 import refreshTokenGenerator from "../../utils/refreshTokenGenerator.js";
 import type { sessionDataSchemaType } from "../../zodSchemaType/sessionData.schema.type.js";
 import { sessionDataSchema } from "../../zodSchemaType/sessionData.schema.type.js";
+import { ZodError } from "zod";
 
 const refreshTokenController = async (req: Request, res: Response, next: NextFunction) => {
   const token: unknown = req.cookies.refreshToken;
@@ -65,6 +66,13 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
       return next(new AppError(error.message, 401));
     } else if (error instanceof AppError) {
       return next(error);
+    } else if (error instanceof ZodError){
+       return res.status(400).json({
+        errors: error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        })),
+      });
     }
     return next(new AppError("Internal server error", 500));
   }
