@@ -6,10 +6,13 @@ import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
 import isRefreshTokenBlacklisted from "../../utils/isRefreshTokenBlacklisted.js";
 import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 import redis from "../../config/redisClient.js";
-import refreshTokenGenerator from "../../utils/refreshTokenGenerator.js";
 import type { sessionDataSchemaType } from "../../zodSchemaType/sessionData.schema.type.js";
 import { sessionDataSchema } from "../../zodSchemaType/sessionData.schema.type.js";
 import { ZodError } from "zod";
+import {
+  refreshTokenSchema,
+  type RefreshTokenData,
+} from "../../zodSchemaType/refreshToken.schema.js";
 
 const refreshTokenController = async (req: Request, res: Response, next: NextFunction) => {
   const token: unknown = req.cookies.refreshToken;
@@ -20,41 +23,55 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
 
   //const key = `bl:${token}`;
   try {
-    let newAccessToken: string = "";
-    const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY) as RefreshTokenPayload;
+    let newAccessToken: string;
+    const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY);
 
-    const isTokenBlacklisted = await isRefreshTokenBlacklisted(decoded.jti);
+    const validatedDecodedPayload: RefreshTokenData = refreshTokenSchema.parse(decoded);
+
+    const isTokenBlacklisted = await isRefreshTokenBlacklisted(validatedDecodedPayload.jti);
 
     if (isTokenBlacklisted) {
       return next(new AppError("Refresh Token is blacklisted", 401));
     }
 
-    const { sid, jti } = decoded;
+    const { sub, name, email, role, sid, jti, exp } = validatedDecodedPayload;
+
+    const currentTimeInSeconds = Date.now() / 1000;
+
+    if (exp < currentTimeInSeconds) {
+      return res.status(401).json({
+        success: false,
+        message: "Expired token provided, please login",
+      });
+    }
 
     const storedSessionValue: string | null = await redis.get(`session:${sid}`);
 
     if (!storedSessionValue) {
-      return next(new AppError("Refresh Token is blacklisted", 401));
+      return next(new AppError("Missing session", 401));
     }
 
     const storedSessionObject = JSON.parse(storedSessionValue);
 
-    const validatedStoredSessionObject: sessionDataSchemaType = sessionDataSchema.parse(storedSessionObject);
+    const validatedStoredSessionObject: sessionDataSchemaType =
+      sessionDataSchema.parse(storedSessionObject);
 
-    const storedJti = validatedStoredSessionObject.currentRefreshTokenJti;
-
-    if (jti === storedJti && newAccessToken !== "") {
+    if (
+      jti === validatedStoredSessionObject.currentRefreshTokenJti &&
+      sid === validatedStoredSessionObject.sid &&
+      sub === validatedStoredSessionObject.userId
+    ) {
       newAccessToken = accessTokenGenerator({
-        sub: decoded.sub,
-        name: decoded.name,
-        email: decoded.email,
-        role: decoded.role,
+        sub,
+        name,
+        email,
+        role,
       });
     } else {
       return res.status(401).json({
         success: false,
-        message: "Unauthorized Accesss"
-      })
+        message: "Unauthorized Accesss",
+      });
     }
 
     return res.status(200).json({
@@ -66,12 +83,11 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
       return next(new AppError(error.message, 401));
     } else if (error instanceof AppError) {
       return next(error);
-    } else if (error instanceof ZodError){
-       return res.status(400).json({
-        errors: error.issues.map((issue) => ({
-          field: issue.path.join("."),
-          message: issue.message,
-        })),
+    } else if (error instanceof ZodError) {
+      console.log("Error: ", error);
+      return res.status(500).json({
+        success: false,
+        message: "Internal server error",
       });
     }
     return next(new AppError("Internal server error", 500));
