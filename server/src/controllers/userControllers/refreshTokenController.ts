@@ -1,10 +1,9 @@
-import jwt, { JsonWebTokenError, TokenExpiredError } from "jsonwebtoken";
+import jwt, { TokenExpiredError } from "jsonwebtoken";
 import { REFRESH_TOKEN_SECRET_KEY } from "../../config/env.js";
 import type { Request, Response, NextFunction } from "express";
 import AppError from "../../utils/appError.js";
 import accessTokenGenerator from "../../utils/accessTokenGenerator.js";
 import isRefreshTokenBlacklisted from "../../utils/isRefreshTokenBlacklisted.js";
-import type { RefreshTokenPayload } from "../../types/express/tokenPayload.js";
 import redis from "../../config/redisClient.js";
 import type { sessionDataSchemaType } from "../../zodSchemaType/sessionData.schema.type.js";
 import { sessionDataSchema } from "../../zodSchemaType/sessionData.schema.type.js";
@@ -15,6 +14,10 @@ import {
 } from "../../zodSchemaType/refreshToken.schema.js";
 
 const refreshTokenController = async (req: Request, res: Response, next: NextFunction) => {
+  let newAccessToken: string;
+  let validatedDecodedPayload: RefreshTokenData;
+  let validatedStoredSessionObject: sessionDataSchemaType;
+
   const token: unknown = req.cookies.refreshToken;
 
   if (typeof token !== "string" || !token) {
@@ -23,10 +26,21 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
 
   //const key = `bl:${token}`;
   try {
-    let newAccessToken: string;
     const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET_KEY);
 
-    const validatedDecodedPayload: RefreshTokenData = refreshTokenSchema.parse(decoded);
+    try {
+      validatedDecodedPayload = refreshTokenSchema.parse(decoded);
+    } catch (error: unknown) {
+      if (error instanceof ZodError) {
+        console.log("Zod Error", error);
+
+        return res.status(401).json({
+         success: false,
+         message: "Unauthorized acess"
+        });
+      }
+      return next(error instanceof AppError ? error : new AppError("Internal server error", 500));
+    }
 
     const isTokenBlacklisted = await isRefreshTokenBlacklisted(validatedDecodedPayload.jti);
 
@@ -38,7 +52,7 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
 
     const currentTimeInSeconds = Date.now() / 1000;
 
-    if (exp < currentTimeInSeconds) {
+    if (exp <= currentTimeInSeconds) {
       return res.status(401).json({
         success: false,
         message: "Expired token provided, please login",
@@ -53,8 +67,26 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
 
     const storedSessionObject = JSON.parse(storedSessionValue);
 
-    const validatedStoredSessionObject: sessionDataSchemaType =
-      sessionDataSchema.parse(storedSessionObject);
+    try {
+      validatedStoredSessionObject = sessionDataSchema.parse(storedSessionObject);
+    } catch (error: unknown) {
+      if (error instanceof ZodError) {
+        console.log("Zod Error", error);
+        return res.status(500).json({
+        success: false,
+        message: "Internal server error"
+        });
+      }
+      return next(error instanceof AppError ? error : new AppError("Internal server error", 500));
+    }
+
+
+    if (validatedStoredSessionObject.expiresAt <= Date.now() ) {
+      return res.status(401).json({
+        success: false,
+        message: "Expired session please login.",
+      });
+    }
 
     if (
       jti === validatedStoredSessionObject.currentRefreshTokenJti &&
@@ -79,16 +111,10 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
       accessToken: newAccessToken,
     });
   } catch (error: unknown) {
-    if (error instanceof TokenExpiredError || error instanceof JsonWebTokenError) {
+    if (error instanceof TokenExpiredError) {
       return next(new AppError(error.message, 401));
     } else if (error instanceof AppError) {
       return next(error);
-    } else if (error instanceof ZodError) {
-      console.log("Error: ", error);
-      return res.status(500).json({
-        success: false,
-        message: "Internal server error",
-      });
     }
     return next(new AppError("Internal server error", 500));
   }
