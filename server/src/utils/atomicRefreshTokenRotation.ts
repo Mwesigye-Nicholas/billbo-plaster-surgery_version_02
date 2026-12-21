@@ -1,0 +1,37 @@
+import redis from "../config/redisClient";
+
+const atomicRefreshTokenRotation = async (
+  sessionKey: string,
+  oldJti: string,
+  newJti: string,
+): Promise<number> => {
+  const luaScript: string = `
+    local redisSession = redis.call('GET', KEYS[1])
+     if redisSession == false then return 0 end 
+     local ok, sessionObject = pcall(function()
+        return cjson.decode(redisSession) end
+     )
+    if not ok then return 0 end
+    if type(sessionObject) ~= "table" or type(sessionObject.currentRefreshTokenJti) ~= "string" then return 0 end
+     if sessionObject.currentRefreshTokenJti ~= ARGV[1] then return 0 end
+     sessionObject.currentRefreshTokenJti = ARGV[2]
+     local ok, newRedisSession = pcall(function()
+        return cjson.encode(sessionObject)end
+     )
+    if not ok then return 0 end
+     local sessionRemainingTime = redis.call('PTTL', KEYS[1])
+     if sessionRemainingTime <= 0 then return 0 end
+    local updatedSession = redis.call('SET', KEYS[1], newRedisSession, 'PX', sessionRemainingTime)
+    return 1
+     `;
+
+  const result: unknown = await redis.eval(luaScript, 1, sessionKey, oldJti, newJti);
+
+  if (typeof result === "number") {
+    if (result === 1 || result === 0) return result;
+  }
+
+  throw new Error("Unexpected error happened during token rotation");
+};
+
+export default atomicRefreshTokenRotation;
