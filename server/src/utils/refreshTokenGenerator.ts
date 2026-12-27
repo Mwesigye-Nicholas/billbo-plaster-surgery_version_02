@@ -6,8 +6,6 @@ const refreshTokenGenerator = (payload: RefreshTokenPayload): string => {
   const fullPayload: RefreshTokenPayload = {
     ...payload,
   };
-  return jwt.sign(fullPayload, REFRESH_TOKEN_SECRET_KEY, {
-    expiresIn: "7d",
-  });
+  return jwt.sign(fullPayload, REFRESH_TOKEN_SECRET_KEY);
 };
 export default refreshTokenGenerator;

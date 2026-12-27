@@ -1,6 +1,6 @@
 import redis from "../config/redisClient";
 
-const atomicRefreshTokenRotation = async (
+const atomicRefreshTokenJtiRotation = async (
   sessionKey: string,
   oldJti: string,
   newJti: string,
@@ -12,6 +12,7 @@ const atomicRefreshTokenRotation = async (
         return cjson.decode(redisSession) end
      )
     if not ok then return 0 end
+     local sessionRemainingTime = redis.call('PTTL', KEYS[1])
     if type(sessionObject) ~= "table" or type(sessionObject.currentRefreshTokenJti) ~= "string" then return 0 end
      if sessionObject.currentRefreshTokenJti ~= ARGV[1] then return 0 end
      sessionObject.currentRefreshTokenJti = ARGV[2]
@@ -19,19 +20,22 @@ const atomicRefreshTokenRotation = async (
         return cjson.encode(sessionObject)end
      )
     if not ok then return 0 end
-     local sessionRemainingTime = redis.call('PTTL', KEYS[1])
      if sessionRemainingTime <= 0 then return 0 end
-    local updatedSession = redis.call('SET', KEYS[1], newRedisSession, 'PX', sessionRemainingTime)
-    return 1
+    local ok, updatedSession = pcall(function()
+      return redis.call('SET', KEYS[1], newRedisSession, 'PX', sessionRemainingTime)
+    )
+    if not ok then return 0 end
+    if updatedSession ~= "OK" then return 0 end
+    return sessionRemainingTime
      `;
 
   const result: unknown = await redis.eval(luaScript, 1, sessionKey, oldJti, newJti);
 
   if (typeof result === "number") {
-    if (result === 1 || result === 0) return result;
+    if (result >= 0) return result;
   }
 
   throw new Error("Unexpected error happened during token rotation");
 };
 
-export default atomicRefreshTokenRotation;
+export default atomicRefreshTokenJtiRotation;
