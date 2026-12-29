@@ -135,11 +135,16 @@ const refreshTokenController = async (req: Request, res: Response, next: NextFun
           success: true,
           accessToken: newAccessToken,
         });
-    } else {
-      return res.status(401).json({
+    } else if (refreshTokenJtiRotationResult === 0) {
+       return res.status(401).json({
         success: false,
         message: "Unauthorized Access.",
       });
+    } else {
+      return res.status(500).json({
+        success: false,
+        message: "Internal server error"
+      })
     }
   } catch (error: unknown) {
     if (error instanceof JsonWebTokenError) {

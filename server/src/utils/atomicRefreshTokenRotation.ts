@@ -13,6 +13,7 @@ const atomicRefreshTokenJtiRotation = async (
      )
     if not ok then return -2 end
      local sessionRemainingTime = redis.call('PTTL', KEYS[1])
+     if sessionRemainingTime <= 0 then return 0 end
     if type(sessionObject) ~= "table" or type(sessionObject.currentRefreshTokenJti) ~= "string" then return -1 end
      if sessionObject.currentRefreshTokenJti ~= ARGV[1] then return 0 end
      sessionObject.currentRefreshTokenJti = ARGV[2]
@@ -20,7 +21,6 @@ const atomicRefreshTokenJtiRotation = async (
         return cjson.encode(sessionObject)end
      )
     if not ok then return -2 end
-     if sessionRemainingTime <= 0 then return 0 end
     local ok, updatedSession = pcall(function()
       return redis.call('SET', KEYS[1], newRedisSession, 'PX', sessionRemainingTime)
     )
