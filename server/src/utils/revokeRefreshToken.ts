@@ -3,7 +3,7 @@ import AppError from "./appError.js";
 
 const TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days
 
-const revokeRefreshToken = async (jti: string) => {
+const revokeRefreshToken = async (jti: string): Promise<string> => {
   try {
     
     const key = `bl:${jti}`; 
